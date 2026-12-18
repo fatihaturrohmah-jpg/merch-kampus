@@ -6,6 +6,7 @@ use App\Http\Controllers\HomeController;
 use App\Http\Controllers\LoginController;
 use App\Http\Controllers\ShopController;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\PesananController;
 
 /*
 |--------------------------------------------------------------------------
@@ -40,3 +41,5 @@ Route::middleware(['auth', 'catat'])->prefix('admin')->name('admin.')->group(fun
         ->name('products.destroy')
         ->middleware('admin');
 });
+Route::get('/pesan', [PesananController::class, 'create']);
+Route::get('/pesan/kota/{id}', [PesananController::class, 'kota']);
