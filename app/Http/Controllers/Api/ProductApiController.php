@@ -3,63 +3,78 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Http\Resources\ProductResource;
 use App\Models\Product;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 
 class ProductApiController extends Controller
 {
     public function index(Request $request)
     {
-        $products = Product::query()
-            ->when($request->filled('search'), function ($q) use ($request) {
-                $q->where('name', 'like', '%' . $request->search . '%');
-            })
-            ->latest()
-            ->get();
+        $query = Product::query();
 
-        return ProductResource::collection($products);
-    }
+        if ($request->filled('search')) {
+            $search = $request->input('search');
+            $query->where('name', 'like', "%{$search}%");
+        }
 
-    public function store(Request $request)
-    {
-        $data = $request->validate([
-            'name'        => 'required|string|max:255',
-            'price'       => 'required|integer|min:0',
-            'stock'       => 'required|integer|min:0',
-            'description' => 'nullable|string',
-        ]);
+        $products = $query->paginate(10);
 
-        $product = Product::create($data);
-
-        return (new ProductResource($product))
-            ->response()
-            ->setStatusCode(201);
+        return response()->json($products, 200);
     }
 
     public function show(Product $product)
     {
-        return new ProductResource($product);
+        return response()->json([
+            'data' => $product,
+        ], 200);
+    }
+
+    public function store(Request $request)
+    {
+        $validated = $request->validate([
+            'name'        => 'required|string|max:255',
+            'category'    => 'required|string|max:100',
+            'price'       => 'required|numeric|min:0',
+            'stock'       => 'required|integer|min:0',
+            'description' => 'nullable|string',
+        ]);
+
+        // Generate slug otomatis agar tidak kena NOT NULL constraint
+        $validated['slug'] = Str::slug($validated['name']) . '-' . Str::random(5);
+
+        $product = Product::create($validated);
+
+        return response()->json([
+            'data' => $product,
+        ], 201);
     }
 
     public function update(Request $request, Product $product)
     {
-        $data = $request->validate([
+        $validated = $request->validate([
             'name'        => 'sometimes|required|string|max:255',
-            'price'       => 'sometimes|required|integer|min:0',
+            'category'    => 'sometimes|required|string|max:100',
+            'price'       => 'sometimes|required|numeric|min:0',
             'stock'       => 'sometimes|required|integer|min:0',
-            'description' => 'nullable|string',
+            'description' => 'sometimes|nullable|string',
         ]);
 
-        $product->update($data);
+        if (isset($validated['name'])) {
+            $validated['slug'] = Str::slug($validated['name']) . '-' . Str::random(5);
+        }
 
-        return new ProductResource($product);
+        $product->update($validated);
+
+        return response()->json([
+            'data' => $product,
+        ], 200);
     }
 
     public function destroy(Product $product)
     {
         $product->delete();
 
-        return response()->json(null, 204);
+        return response()->noContent();
     }
 }
